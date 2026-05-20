@@ -15,12 +15,12 @@ plt.rcParams["font.sans-serif"] = ["SimHei", "Microsoft YaHei", "Arial Unicode M
 plt.rcParams["axes.unicode_minus"] = False
 
 
-def read_point6_table(input_path: Path):
-    """Read THETA1, X6, V6, A6 columns from file01.txt."""
+def read_point5_table(input_path: Path):
+    """Read THETA1, X5, V5, A5 columns from file01.txt."""
     theta = []
-    x6 = []
-    v6 = []
-    a6 = []
+    x5 = []
+    v5 = []
+    a5 = []
 
     with input_path.open("r", encoding="utf-8") as f:
         for raw_line in f:
@@ -38,14 +38,14 @@ def read_point6_table(input_path: Path):
                 continue
 
             theta.append(theta_value)
-            x6.append(x_value)
-            v6.append(v_value)
-            a6.append(a_value)
+            x5.append(x_value)
+            v5.append(v_value)
+            a5.append(a_value)
 
     if not theta:
         raise ValueError(f"No numeric data rows found in {input_path}")
 
-    return theta, x6, v6, a6
+    return theta, x5, v5, a5
 
 
 def build_smooth_curve(theta, values, sample_count=721):
@@ -93,7 +93,7 @@ def plot_single(theta, values, ylabel, title, output_path: Path):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Plot point-6 motion parameters versus THETA1 from file01.txt"
+        description="Plot point-5 motion parameters versus THETA1 from file01.txt"
     )
     parser.add_argument(
         "-i",
@@ -117,17 +117,17 @@ def main():
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    theta, x6, v6, a6 = read_point6_table(input_path)
+    theta, x5, v5, a5 = read_point5_table(input_path)
 
-    plot_single(theta, x6, "位移 (m)", "S6随主动件转角变化曲线", output_dir / "point6_x_theta.png")
-    plot_single(theta, v6, "速度 (m/s)", "V6随主动件转角变化曲线", output_dir / "point6_v_theta.png")
-    plot_single(theta, a6, "加速度 (m/s^2)", "A6随主动件转角变化曲线", output_dir / "point6_a_theta.png")
+    plot_single(theta, x5, "位移 (m)", "S5随主动件转角变化曲线", output_dir / "point5_x_theta.png")
+    plot_single(theta, v5, "速度 (m/s)", "V5随主动件转角变化曲线", output_dir / "point5_v_theta.png")
+    plot_single(theta, a5, "加速度 (m/s^2)", "A5随主动件转角变化曲线", output_dir / "point5_a_theta.png")
 
     print(f"Input file: {input_path}")
     print(f"Output directory: {output_dir}")
-    print(f"Generated: {output_dir / 'point6_x_theta.png'}")
-    print(f"Generated: {output_dir / 'point6_v_theta.png'}")
-    print(f"Generated: {output_dir / 'point6_a_theta.png'}")
+    print(f"Generated: {output_dir / 'point5_x_theta.png'}")
+    print(f"Generated: {output_dir / 'point5_v_theta.png'}")
+    print(f"Generated: {output_dir / 'point5_a_theta.png'}")
 
 
 if __name__ == "__main__":
