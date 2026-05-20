@@ -1,0 +1,728 @@
+\documentclass[UTF8,a4paper,12pt]{ctexart}
+
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+
+\geometry{left=2.2cm,right=2.2cm,top=2.4cm,bottom=2.4cm}
+\setlist{itemsep=0.2em,topsep=0.4em}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{六杆刨床机构 Python 程序说明}
+\rhead{\thepage}
+
+\definecolor{codebg}{RGB}{248,248,248}
+\definecolor{codekw}{RGB}{0,92,175}
+\definecolor{codestr}{RGB}{163,21,21}
+\definecolor{codecomment}{RGB}{0,128,0}
+
+\lstdefinestyle{pythonstyle}{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{codekw}\bfseries,
+  stringstyle=\color{codestr},
+  commentstyle=\color{codecomment},
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  stepnumber=1,
+  numbersep=8pt,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  tabsize=4
+}
+
+\newcommand{\py}[1]{\texttt{#1}}
+\newcommand{\file}[1]{\texttt{#1}}
+\newcommand{\mm}{\mathrm{m}}
+\newcommand{\rad}{\mathrm{rad}}
+
+\title{六杆刨床机构 Python 程序超级详细说明文档}
+\author{面向 Python 初学者的逐行/逐块讲解}
+\date{\today}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+\section{本文档说明}
+
+本文档只解释以下程序：
+
+\begin{itemize}
+  \item \file{python\_motion\_analysis/main\_motion.py}：运动分析主程序；
+  \item \file{python\_motion\_analysis/subk.py}：运动学子程序库，来自原 \file{SUBK.C} 的 Python 版；
+  \item \file{python\_force\_analysis/main\_force.py}：动态静力分析主程序；
+  \item \file{python\_force\_analysis/subf.py}：力分析子程序库，来自原 \file{SUBF.C} 的 Python 版。
+\end{itemize}
+
+注意：两个目录下各有一个 \file{subk.py}。它们的核心算法一致，都是 \file{SUBK.C} 的 Python 改写版。运动分析主程序导入
+\file{python\_motion\_analysis/subk.py}，力分析主程序导入 \file{python\_force\_analysis/subk.py}。本文主要讲
+\file{python\_motion\_analysis/subk.py}，力分析目录下的 \file{subk.py} 可按同样方式理解。
+
+本文的“逐行讲解”采用两种方式：
+\begin{enumerate}
+  \item 对新手容易卡住的部分，例如 \py{solve\_state()}、\py{rrpk()}、\py{rrpf()}，逐行解释每个变量和公式；
+  \item 对重复性较强的导入、空行、表头写文件等部分，按连续行号合并解释，避免文档变成机械重复。
+\end{enumerate}
+
+\section{先理解整个项目在做什么}
+
+\subsection{机构对象}
+
+本项目分析的是课程设计中的六杆刨床机构。程序把机构拆成：
+
+\begin{itemize}
+  \item 主动曲柄：构件 1；
+  \item RPR 杆组：用于由曲柄端点求导杆运动；
+  \item RRP 杆组：用于由导杆端点求滑块/刨刀点 5 的运动；
+  \item 力分析时再加入工作阻力、构件质量、惯性力和运动副反力。
+\end{itemize}
+
+程序中的点号和构件号大致为：
+
+\begin{longtable}{>{\bfseries}p{0.18\textwidth}p{0.75\textwidth}}
+\toprule
+编号 & 含义 \\
+\midrule
+\endhead
+点 1 & 主动曲柄固定铰 O1。\\
+点 2 & 主动曲柄端点，也就是曲柄带动导杆处的点。\\
+点 3 & 导杆固定铰 O2。\\
+点 4 & 导杆端点，与连杆 4--5 相连。\\
+点 5 & 输出滑块/刨刀点，是运动分析的主要输出点。\\
+点 6 & 水平导轨上的参考点，用于定义滑块运动方向。\\
+点 7 & 力分析中导杆质心点，一般取导杆中点。\\
+点 8 & 力分析中连杆 4--5 的质心点，一般取连杆中点。\\
+点 10 & 力分析中滑块与导轨移动副反力的辅助编号。\\
+\bottomrule
+\end{longtable}
+
+\subsection{数组为什么从 1 开始}
+
+Python 正常列表下标从 0 开始，但本程序故意保留了 C 语言课程设计的编号习惯：
+
+\begin{itemize}
+  \item \py{p[5][1]} 表示点 5 的 $x$ 坐标；
+  \item \py{p[5][2]} 表示点 5 的 $y$ 坐标；
+  \item \py{vp[5][1]} 表示点 5 的 $x$ 向速度；
+  \item \py{ap[5][1]} 表示点 5 的 $x$ 向加速度；
+  \item \py{t[1]}, \py{w[1]}, \py{e[1]} 分别表示构件 1 的角位移、角速度、角加速度。
+\end{itemize}
+
+所以数组第 0 行、第 0 列基本不用，只是为了让点号和程序下标一致。
+
+\section{Python 初学者需要先知道的语法}
+
+\begin{longtable}{p{0.28\textwidth}p{0.65\textwidth}}
+\toprule
+语法 & 含义 \\
+\midrule
+\endhead
+\py{import math} & 导入 Python 标准数学库，例如 \py{math.sin()}、\py{math.pi}。\\
+\py{from pathlib import Path} & 导入路径处理工具，避免手写复杂路径字符串。\\
+\py{@dataclass} & 自动生成保存参数的类，减少手写 \py{\_\_init\_\_}。\\
+\py{field(default\_factory=...)} & dataclass 中用于创建默认对象，避免多个配置对象共用同一个可变对象。\\
+\py{list[list[float]]} & 类型提示，表示“二维列表，里面是浮点数”。不会改变运行结果，但帮助读代码。\\
+\py{-> None} & 类型提示，表示函数没有返回值。\\
+\py{with open(...) as file} & 自动打开并关闭文件，即使中途出错也会关闭。\\
+\py{for i in range(...)} & 循环。这里用于让曲柄转角从 0 扫描到 360 度。\\
+\py{if ... else ...} & 条件判断。\\
+\py{f"...\{变量\}..."} & f-string，用变量拼接字符串。\\
+\py{raise ValueError(...)} & 主动报错，表示机构几何上无法装配。\\
+\bottomrule
+\end{longtable}
+
+\section{\file{main\_motion.py}：运动分析主程序}
+
+\subsection{完整源码}
+
+\lstinputlisting[style=pythonstyle,caption={main\_motion.py 源码}]{python_motion_analysis/main_motion.py}
+
+\subsection{总体运行顺序}
+
+运行 \file{main\_motion.py} 时，Python 从文件上到下读取定义，但真正执行计算从最后两行开始：
+
+\begin{enumerate}
+  \item 第 269--270 行判断当前文件是不是被直接运行；
+  \item 如果是，调用 \py{main()}；
+  \item \py{main()} 先读命令行参数；
+  \item 再读 \file{mechanism\_config.json}；
+  \item 再调用 \py{compute\_rows()} 扫描一整圈；
+  \item 每个角度都调用 \py{solve\_state()} 求点 5 的运动；
+  \item 最后写 TXT、CSV，并画图。
+\end{enumerate}
+
+\subsection{逐行/逐块解释}
+
+\begin{longtable}{p{0.13\textwidth}p{0.80\textwidth}}
+\toprule
+行号 & 解释 \\
+\midrule
+\endhead
+1 & \py{from \_\_future\_\_ import annotations} 让类型提示延后解析。简单理解：它让 \py{list[MotionRow]} 这样的写法更稳定，尤其对类还没完全定义时有帮助。\\
+3--22 & 三引号字符串是模块说明文档。它不会直接参与计算，只是告诉读者：这个文件对应报告第四章，负责运动分析。\\
+24--30 & 导入标准库。\py{argparse} 处理命令行参数；\py{csv} 写 CSV；\py{json} 读配置；\py{math} 做三角函数；\py{dataclasses} 定义参数类；\py{Path} 处理路径；\py{Any} 表示任意类型。\\
+32--36 & 导入 \py{matplotlib} 并设置 \py{Agg} 后端。\py{Agg} 的意思是只保存图片，不弹出窗口。\\
+38--39 & 从 \file{subk.py} 导入运动学子程序：\py{bark}、\py{rprk}、\py{rrpk}，以及创建数组的 \py{point\_array}、\py{link\_array}。\\
+42--43 & \py{SCRIPT\_DIR} 保存当前 Python 文件所在目录。后面读配置、写结果都以此目录为基准。\\
+45--47 & 设置画图字体，避免中文标题乱码；同时让负号正常显示。\\
+50--69 & 定义 \py{MechanismParams}。这不是计算函数，而是专门装机构参数的“盒子”。每一行都是一个参数和默认值。\\
+55 & \py{l13\_m=0.37000}：机架 O1O2 长度，单位 m。\\
+57 & \py{l12\_m=0.11077}：主动曲柄 O1A 长度。\\
+59 & \py{l34\_m=0.53445}：导杆 O2B 有效长度。\\
+61 & \py{l45\_m=0.13896}：连杆 B 到滑块点 5 的长度。\\
+63 & \py{h\_guide\_m=0.57890}：水平导轨相对 O2 的高度。\\
+65 & \py{n1\_rpm=56.0}：曲柄每分钟转 56 圈。\\
+67 & \py{rotation\_sign=-1.0}：转向符号。角速度乘以 -1，表示按当前坐标定义的反方向转。\\
+69 & \py{step\_deg=10.0}：每隔 10 度算一次。\\
+72--79 & 定义输出参数。结果文件写入 \file{results}，图片写入 \file{results/plots}。\\
+82--87 & 定义总配置 \py{MotionConfig}，里面包含机构参数 \py{mechanism} 和输出参数 \py{output}。\\
+90--100 & 定义一行运动分析结果 \py{MotionRow}。它保存序号、曲柄角、点 5 位移、速度、加速度。\\
+103--116 & \py{update\_dataclass()} 用于把 JSON 配置写入 dataclass 对象。\\
+109 & 遍历 JSON 字典中的每一个键值对。\\
+110--111 & 如果字段名以 \py{\_} 开头，或者配置对象没有这个字段，就跳过。这样 JSON 里可以写 \py{\_说明}。\\
+112 & 取出配置对象当前已有的字段值。\\
+113--114 & 如果这个字段本身也是 dataclass，并且 JSON 给的是字典，就递归更新。\\
+116 & 普通字段直接用 \py{setattr()} 改成 JSON 里的值。\\
+119--128 & \py{load\_config()} 读取配置文件。如果文件存在，就读 JSON；如果不存在，就用默认参数。\\
+124 & 先创建默认配置对象。\\
+125--127 & 如果配置文件存在，用 UTF-8 打开，读成字典，再调用 \py{update\_dataclass()} 写入。\\
+128 & 返回配置对象。\\
+131--184 & \py{solve\_state()} 是运动分析核心。输入一个曲柄角度，输出所有点的位置、速度、加速度。\\
+145--152 & 创建数组。点数组 \py{p/vp/ap} 保存位置、速度、加速度；构件数组 \py{t/w/e} 保存角位移、角速度、角加速度。\\
+152 & \py{dr = math.pi / 180.0} 是角度转弧度系数。因为 Python 三角函数用弧度。\\
+156--161 & 给固定点赋坐标。点 1 是 O1，点 3 是 O2，点 6 是水平导轨参考点。\\
+164 & \py{t[1] = rotation\_sign * theta\_deg * dr}：把输入角度转成弧度并带上转向。\\
+165 & \py{w[1]} 是主动曲柄角速度：$2\pi n/60$，单位 rad/s。\\
+166 & 主动曲柄匀速转动，所以角加速度 \py{e[1]} 为 0。\\
+169--171 & 构件 6 是固定水平导轨，角度、角速度、角加速度都为 0。\\
+174 & 调用 \py{bark()}：由点 1 和曲柄长度 \py{l12\_m} 求点 2。\\
+177 & 调用 \py{rprk()}：由点 3、点 2 求 RPR 杆组，即导杆角运动。\\
+180 & 再调用 \py{bark()}：沿导杆从点 3 求点 4。\\
+183 & 调用 \py{rrpk()}：由点 4、导轨参考点 6、连杆长度 \py{l45\_m} 求滑块点 5。\\
+184 & 返回三个数组：位置、速度、加速度。\\
+187--197 & \py{compute\_rows()} 扫描曲柄一整圈。\\
+189 & 创建空列表 \py{rows}，准备存每个角度的结果。\\
+190 & 根据步长计算一圈需要多少步。例如 360/10=36。\\
+192 & \py{range(step\_count + 1)} 包含 0 和 360 两个端点。\\
+193 & 当前角度 \py{theta} 等于序号乘以步长。\\
+194 & 调用 \py{solve\_state()} 求这个角度下的机构状态。\\
+196 & 取点 5 的 $x$ 向位置、速度、加速度，保存为一行结果。\\
+197 & 返回所有行。\\
+200--220 & \py{write\_rows()} 写 TXT 和 CSV。TXT 适合报告排版，CSV 适合 Excel。\\
+202 & 如果输出目录不存在，就自动创建。\\
+203--204 & 定义两个输出文件路径。\\
+207--212 & 写 TXT 表头和每一行数据。格式控制如 \py{:12.3f} 表示占 12 个字符，保留 3 位小数。\\
+215--219 & 写 CSV，\py{utf-8-sig} 方便 Excel 打开中文不乱码。\\
+223--234 & \py{plot\_curve()} 负责画一张曲线。\\
+225 & 确保图片目录存在。\\
+226 & 创建画布和坐标轴。\\
+227 & 画折线，带圆点。\\
+228--231 & 设置标题、横轴、纵轴、网格。\\
+232--234 & 自动调整布局，保存图片，关闭画布释放内存。\\
+237--242 & \py{plot\_rows()} 分别画点 5 的位移、速度、加速度曲线。\\
+245--250 & \py{parse\_args()} 解析命令行参数。可用 \py{--no-plots} 禁止画图。\\
+253--266 & \py{main()} 是程序入口，按“读参数、读配置、计算、写文件、画图、打印路径”的顺序执行。\\
+269--270 & Python 惯用写法：只有直接运行本文件时才调用 \py{main()}；如果被别的文件导入，则不自动运行。\\
+\bottomrule
+\end{longtable}
+
+\subsection{\py{solve\_state()} 的机械意义}
+
+\py{solve\_state()} 的调用链正好对应报告中的杆组拆分：
+
+\[
+\text{主动件 1}
+\xrightarrow{\texttt{bark}}
+\text{点 2}
+\xrightarrow{\texttt{rprk}}
+\text{导杆角运动}
+\xrightarrow{\texttt{bark}}
+\text{点 4}
+\xrightarrow{\texttt{rrpk}}
+\text{滑块点 5}
+\]
+
+所以只要看懂 \py{solve\_state()}，就基本看懂了运动分析主程序。
+
+\section{\file{subk.py}：运动学子程序库}
+
+\subsection{完整源码}
+
+\lstinputlisting[style=pythonstyle,caption={subk.py 源码，以 python\_motion\_analysis/subk.py 为准}]{python_motion_analysis/subk.py}
+
+\subsection{文件整体说明}
+
+\file{subk.py} 不读配置、不写文件、不画图。它只做一件事：给主程序提供通用杆组运动学函数。
+
+\begin{longtable}{p{0.18\textwidth}p{0.75\textwidth}}
+\toprule
+函数 & 作用 \\
+\midrule
+\endhead
+\py{point\_array()} & 创建点数组，用于存位置、速度、加速度。\\
+\py{link\_array()} & 创建构件数组，用于存角位移、角速度、角加速度。\\
+\py{bark()} & BAR 单杆运动分析：已知基点和构件角运动，求端点运动。\\
+\py{rprk()} & RPR 杆组运动分析：求导杆角运动和移动副相对运动。\\
+\py{rrpk()} & RRP 杆组运动分析：求连杆和滑块运动。\\
+\bottomrule
+\end{longtable}
+
+\subsection{数组创建函数}
+
+\begin{longtable}{p{0.16\textwidth}p{0.77\textwidth}}
+\toprule
+代码 & 解释 \\
+\midrule
+\endhead
+\py{POINT\_COUNT = 20} & 点数组最多预留 20 个点。实际机构用不到这么多，但多留一些方便。\\
+\py{LINK\_COUNT = 10} & 构件数组最多预留 10 个构件。\\
+\py{return [[0.0,0.0,0.0] ...]} & 创建二维列表。每个点有 3 个位置，第 0 个不用，第 1 个是 x，第 2 个是 y。\\
+\py{return [0.0 ...]} & 创建一维列表。第 0 个不用，第 1 个开始对应构件号。\\
+\bottomrule
+\end{longtable}
+
+\subsection{\py{bark()}：单杆运动分析逐行解释}
+
+\py{bark()} 的含义：已知构件 \py{k} 上一点 \py{n1}，已知杆长 \py{r1} 和构件角度 \py{t[k]}，求另一点 \py{n2} 的位置、速度、加速度。
+
+核心公式：
+
+\[
+\begin{aligned}
+x_{n2} &= x_{n1} + r\cos(\theta+\gamma),\\
+y_{n2} &= y_{n1} + r\sin(\theta+\gamma),\\
+v_{n2x} &= v_{n1x} - \omega r_y,\\
+v_{n2y} &= v_{n1y} + \omega r_x,\\
+a_{n2x} &= a_{n1x} - \alpha r_y - \omega^2 r_x,\\
+a_{n2y} &= a_{n1y} + \alpha r_x - \omega^2 r_y.
+\end{aligned}
+\]
+
+\begin{longtable}{p{0.22\textwidth}p{0.70\textwidth}}
+\toprule
+代码/变量 & 白话解释 \\
+\midrule
+\endhead
+\py{n1} & 已知点号，例如点 1 或点 3。\\
+\py{n2} & 要求出来的新点号，例如点 2 或点 4。\\
+\py{k} & 这根杆属于哪个构件，例如构件 1 或构件 2。\\
+\py{r1} & 杆长。\\
+\py{gam} & 杆局部方向和构件方向之间的附加角，本项目基本取 0。\\
+\py{rx2 = r1*cos(...)} & 端点相对基点的 x 向分量。\\
+\py{ry2 = r1*sin(...)} & 端点相对基点的 y 向分量。\\
+\py{p[n2][1] = ...} & 新点 x 坐标等于基点 x 坐标加相对 x 分量。\\
+\py{p[n2][2] = ...} & 新点 y 坐标等于基点 y 坐标加相对 y 分量。\\
+\py{vp[n2][1] = ...} & 刚体平面运动速度公式，$\omega \times r$ 的 x 分量是 $-\omega r_y$。\\
+\py{vp[n2][2] = ...} & $\omega \times r$ 的 y 分量是 $\omega r_x$。\\
+\py{ap[n2][1] = ...} & 加速度由切向加速度 $-\alpha r_y$ 和向心加速度 $-\omega^2 r_x$ 组成。\\
+\py{ap[n2][2] = ...} & y 向同理，切向项 $+\alpha r_x$，向心项 $-\omega^2 r_y$。\\
+\bottomrule
+\end{longtable}
+
+\subsection{\py{rprk()}：RPR 杆组运动分析}
+
+RPR 表示“转动副--移动副--转动副”。在本机构中，它用于由点 3 和点 2 求导杆的角运动。
+
+\begin{longtable}{p{0.20\textwidth}p{0.72\textwidth}}
+\toprule
+代码/变量 & 解释 \\
+\midrule
+\endhead
+\py{dx21, dy21} & 从点 \py{n1} 指向点 \py{n2} 的坐标差。\\
+\py{test = dx21*dx21 + dy21*dy21 - r1*r1} & 几何装配判别量。如果小于 0，说明给定长度无法组成 RPR 杆组。\\
+\py{raise ValueError(...)} & 机构不能装配时主动报错。\\
+\py{r2 = sqrt(test)} & 移动副相对位移。\\
+\py{phi = atan2(dy21, dx21)} & 点 \py{n1} 到点 \py{n2} 连线的方向角。\\
+\py{alpha = atan(r1/r2)} & 根据直角三角形求出的辅助角。\\
+\py{t[k1] = ...} & 根据装配分支 \py{m} 选择导杆角度。\\
+\py{t[k2] = t[k1]} & 该 RPR 模型中两个相关构件角度相同。\\
+\py{ct, st} & 导杆角度的余弦和正弦，后面反复用，提前保存。\\
+\py{q = dx21*ct + dy21*st} & 将两点连线投影到导杆方向。\\
+\py{vx21, vy21} & 点 \py{n2} 相对点 \py{n1} 的速度。\\
+\py{w[k1] = ...} & 由相对速度方程求导杆角速度。\\
+\py{vr2 = ...} & 移动副相对滑动速度。\\
+\py{ea, fa} & 加速度方程整理后的中间量。包含向心项和科氏加速度项。\\
+\py{e[k1] = ...} & 求导杆角加速度。\\
+\py{ar2 = ...} & 求移动副相对滑动加速度。\\
+\py{return r2, vr2, ar2} & 返回移动副位移、速度、加速度，主程序当前不直接使用，但保留接口完整性。\\
+\bottomrule
+\end{longtable}
+
+\subsection{\py{rrpk()}：RRP 杆组运动分析}
+
+RRP 表示“转动副--转动副--移动副”。本项目用它求输出滑块点 5。
+
+\begin{longtable}{p{0.20\textwidth}p{0.72\textwidth}}
+\toprule
+代码/变量 & 解释 \\
+\midrule
+\endhead
+\py{t[k2] = t[k3]} & 滑块构件方向等于导轨方向。水平导轨时 \py{t[k3]=0}。\\
+\py{dx12, dy12} & 点 \py{n2} 到点 \py{n1} 的相对位置。\\
+\py{ssq} & 两点距离平方。\\
+\py{phi} & 两点连线方向角。\\
+\py{ep} & 两点连线在导轨方向上的投影。\\
+\py{u} & 两点连线在导轨法向上的投影。\\
+\py{if (r1 - abs(u)) < 0} & 如果连杆长度小于法向距离，就无法装配。\\
+\py{fp = sqrt(r1*r1-u*u)} & 根据勾股定理求沿导轨方向的另一段距离。\\
+\py{r2 = ep + fp if m > 0 else ep - fp} & 根据装配分支选择滑块相对导轨参考点的位移。\\
+\py{cb, sb} & 导轨方向的余弦和正弦。水平导轨时分别是 1 和 0。\\
+\py{p[n3][1], p[n3][2]} & 求出滑块点 \py{n3} 的位置。\\
+\py{dx31, dy31} & 点 \py{n1} 到滑块点 \py{n3} 的向量，用于求连杆方向。\\
+\py{t[k1] = atan2(...)} & 连杆 4--5 的角度。\\
+\py{q} & 速度方程中的分母，本质是几何投影项。\\
+\py{ev, fv} & 速度方程整理后的中间量。\\
+\py{w[k1]} & 连杆角速度。\\
+\py{vr2} & 滑块沿导轨的相对速度。\\
+\py{vp[n3][1], vp[n3][2]} & 滑块点速度。\\
+\py{ea, fa} & 加速度方程整理后的中间量。\\
+\py{e[k1]} & 连杆角加速度。\\
+\py{ar2} & 滑块沿导轨的相对加速度。\\
+\py{ap[n3][1], ap[n3][2]} & 滑块点加速度。\\
+\py{w[k2] = w[k3]} & 滑块构件与导轨方向一致，角速度同导轨，为 0。\\
+\py{e[k2] = e[k3]} & 滑块构件角加速度也同导轨，为 0。\\
+\bottomrule
+\end{longtable}
+
+\section{\file{main\_force.py}：动态静力分析主程序}
+
+\subsection{完整源码}
+
+\lstinputlisting[style=pythonstyle,caption={main\_force.py 源码}]{python_force_analysis/main_force.py}
+
+\subsection{总体运行顺序}
+
+\file{main\_force.py} 比运动分析多了力学部分。总体流程如下：
+
+\begin{enumerate}
+  \item 读配置；
+  \item 自动或手动确定工作阻力作用区间；
+  \item 对每个曲柄角度调用 \py{solve\_state()}，先求运动学结果；
+  \item 创建 \py{ForceModel}，其中保存质量、转动惯量、工作阻力模型；
+  \item 从末端 RRP 杆组开始做动态静力分析；
+  \item 再分析 RPR 杆组；
+  \item 最后分析主动件，求平衡力矩；
+  \item 输出 FR1、BT1、FR3、BT3、TB、TB1。
+\end{enumerate}
+
+\subsection{逐行/逐块解释}
+
+\begin{longtable}{p{0.13\textwidth}p{0.80\textwidth}}
+\toprule
+行号 & 解释 \\
+\midrule
+\endhead
+1--15 & 模块说明。说明这个文件对应报告第五章，先求运动学，再做动态静力分析。\\
+17--23 & 导入标准库，与运动分析主程序类似。\\
+25--28 & 导入画图库并使用非交互后端。\\
+30 & 导入 \py{ForceModel}，这是 \file{subf.py} 中定义的力分析模型。\\
+31 & 导入 \file{subk.py} 中的运动学函数。力分析必须先知道位置、速度、加速度。\\
+34--37 & 设置当前目录和画图字体。\\
+40--59 & \py{MechanismParams} 与运动分析中的机构参数基本一致。\\
+62--86 & \py{ForceParams} 保存动态静力分析参数。\\
+67 & \py{guide\_link\_mass\_kg=22.0}：导杆质量。\\
+69 & \py{slider\_mass\_kg=60.0}：滑块/刨刀质量。\\
+71 & \py{guide\_link\_inertia\_kg\_m2=1.2}：导杆转动惯量。\\
+73 & \py{qmax\_n=5500.0}：最大工作阻力。\\
+75 & 工作阻力作用点为点 5。\\
+77 & \py{load\_when\_vx\_positive=True} 表示点 5 沿 $x$ 正方向运动时是工作行程。\\
+79 & 工作行程两端各有 $0.05H$ 空刀距离。\\
+81--82 & 如果手动指定切削区间，就用这里的值；否则程序自动扫描。\\
+84 & 超出切削区间时清零工作阻力。\\
+86 & 自动扫描切削区间时的角度步长。步长越小，极限位置越精确，但计算更慢。\\
+89--94 & 输出目录参数。\\
+97--103 & \py{ForceConfig} 总配置，包含机构参数、力学参数、输出参数。\\
+106--120 & \py{ForceRow} 表示结果表一行。\\
+113--114 & 固定铰链点 1 的反力大小和方向。\\
+116--117 & 固定铰链点 3 的反力大小和方向。\\
+119--120 & \py{TB} 是杆组法平衡力矩；\py{TB1} 是功率法校核值。\\
+123--141 & 配置读取函数，与 \file{main\_motion.py} 相同。\\
+144--180 & \py{solve\_state()}：先做运动分析，同时额外求质心点 7 和点 8。\\
+147--153 & 创建位置、速度、加速度、角位移、角速度、角加速度数组。\\
+156--161 & 定义固定点坐标。\\
+163--168 & 定义主动件和导轨的角运动。\\
+171--174 & 调用运动学子程序求点 2、导杆、点 4、点 5。\\
+178 & 求点 7，即导杆质心。这里取点 3 到点 4 的中点。\\
+179 & 求点 8，即连杆 4--5 的质心。这里取点 4 到点 5 的中点。\\
+180 & 返回运动学数组和角运动数组。力分析需要全部这些数据。\\
+183--202 & \py{compute\_cut\_window()} 确定工作阻力作用区间。\\
+186--187 & 如果配置文件已经给出左右边界，就直接返回。\\
+190--198 & 否则用很小角度步长扫描点 5 的 x 坐标最小值和最大值。\\
+201--202 & 总行程为 \py{x\_max-x\_min}，两端各去掉 $0.05H$，得到真正切削区间。\\
+205--244 & \py{compute\_rows()} 是力分析核心循环。\\
+207 & 先求工作阻力区间。\\
+209 & 创建 \py{ForceModel}，里面保存质量、惯量和外载荷计算方法。\\
+210--212 & 准备结果列表、步数、角度转弧度系数。\\
+214--216 & 对每个曲柄角度求运动学状态。\\
+217--218 & 创建反力数组 \py{fr} 和移动副反力数组 \py{fk}。\\
+222 & 调用 \py{rrpf()} 分析末端 RRP 杆组。因为点 5 的工作阻力已知，所以从这里开始。\\
+225 & 调用 \py{rprf()} 分析 RPR 杆组。上一步得到的点 4 反力作为这里的已知外力。\\
+228 & 调用 \py{barf()} 分析主动件，求主动件平衡力矩 \py{TB}。\\
+231--234 & 把反力分量转换为大小和方向角。\\
+239--242 & 用功率法计算 \py{TB1}，用于验证 \py{TB}。如果两者接近，说明力分析比较可靠。\\
+243 & 把当前角度的所有力分析结果保存为一行。\\
+244 & 返回结果表。\\
+247--265 & 写 TXT 和 CSV 结果文件。\\
+268--279 & 画单条曲线。\\
+282--288 & 画 FR1、FR3、TB、TB1 四张曲线。\\
+291--296 & 解析命令行参数。\\
+299--312 & 主入口：读配置、计算、写文件、画图、打印路径。\\
+315--316 & 直接运行本文件时调用 \py{main()}。\\
+\bottomrule
+\end{longtable}
+
+\subsection{力分析中的关键变量}
+
+\begin{longtable}{p{0.20\textwidth}p{0.72\textwidth}}
+\toprule
+变量 & 含义 \\
+\midrule
+\endhead
+\py{fr} & 运动副反力数组。比如 \py{fr[1][1]} 是点 1 反力的 x 分量。\\
+\py{fk} & 移动副反力数组，主要给力分析子程序内部使用。\\
+\py{fe} & 外载荷数组，主要是点 5 的工作阻力。\\
+\py{fi} & 惯性力数组，按达朗贝尔原理加入。\\
+\py{ti} & 惯性力矩数组。\\
+\py{TB} & 通过杆组力分析得到的主动件平衡力矩。\\
+\py{TB1} & 通过功率法得到的校核力矩。\\
+\bottomrule
+\end{longtable}
+
+\section{\file{subf.py}：动态静力分析子程序库}
+
+\subsection{完整源码}
+
+\lstinputlisting[style=pythonstyle,caption={subf.py 源码}]{python_force_analysis/subf.py}
+
+\subsection{整体结构}
+
+\file{subf.py} 中有两个类：
+
+\begin{itemize}
+  \item \py{ExternalLoad}：工作阻力子程序，判断什么时候给点 5 加 $Q=5500\ \mathrm{N}$；
+  \item \py{ForceModel}：动态静力分析模型，提供 \py{rrpf()}、\py{rprf()}、\py{barf()}。
+\end{itemize}
+
+\subsection{\py{ExternalLoad}：工作阻力}
+
+\begin{longtable}{p{0.20\textwidth}p{0.72\textwidth}}
+\toprule
+代码/变量 & 解释 \\
+\midrule
+\endhead
+\py{class ExternalLoad} & 定义一个类。类可以理解为“带数据的函数集合”。\\
+\py{\_\_init\_\_()} & 构造函数。创建对象时自动执行。\\
+\py{self.force = force} & 保存力分析配置，例如 \py{qmax\_n}、\py{load\_when\_vx\_positive}。\\
+\py{self.cut\_x\_min} & 保存切削区间左边界。\\
+\py{self.cut\_x\_max} & 保存切削区间右边界。\\
+\py{self.fe = point\_array()} & 创建外力数组。\\
+\py{apply(...)} & 根据当前位置和速度决定是否施加工作阻力。\\
+\py{self.fe[nexf][2] = 0.0} & 工作阻力没有 y 分量，先把 y 向清零。\\
+\py{vx = vp[nexf][1]} & 取外力作用点的 x 向速度。\\
+\py{moving\_work = ...} & 判断当前是不是工作行程。默认速度为正时工作。\\
+\py{in\_window = ...} & 判断点 5 是否在切削区间内。\\
+\py{if moving\_work and in\_window} & 只有“正在工作行程”并且“在切削区间内”才施加工作阻力。\\
+\py{self.fe[nexf][1] = -abs(...)} & 工作阻力方向取 x 负方向，抵抗滑块向右运动。\\
+\py{elif ...} & 如果不满足施加载荷条件，就把工作阻力清零。\\
+\py{return self.fe} & 返回外力数组。\\
+\bottomrule
+\end{longtable}
+
+\subsection{\py{ForceModel.\_\_init\_\_()}：保存质量和惯量}
+
+\begin{longtable}{p{0.22\textwidth}p{0.70\textwidth}}
+\toprule
+代码/变量 & 解释 \\
+\midrule
+\endhead
+\py{self.sm = link\_array()} & 创建构件质量数组。\\
+\py{self.sj = link\_array()} & 创建构件转动惯量数组。\\
+\py{self.sm[2] = ...} & 把导杆质量保存到构件 2。这里沿用原 C 程序编号。\\
+\py{self.sm[5] = ...} & 把滑块质量保存到构件 5。\\
+\py{self.sj[2] = ...} & 把导杆转动惯量保存到构件 2。\\
+\py{self.rrpf\_load = ExternalLoad(...)} & 给 RRP 杆组力分析准备一个外载荷对象。\\
+\py{self.rprf\_load = ExternalLoad(...)} & 给 RPR 杆组力分析准备一个外载荷对象。\\
+\py{self.power\_load = ExternalLoad(...)} & 给功率法校核准备一个外载荷对象。\\
+\bottomrule
+\end{longtable}
+
+\subsection{\py{fiti()}：计算惯性力和惯性力矩}
+
+\py{fiti()} 的名字可以理解为 ``force inertia, torque inertia''，即计算惯性力 \py{fi} 和惯性力矩 \py{ti}。
+
+达朗贝尔原理中：
+
+\[
+\mathbf{F}_i = -m\mathbf{a}, \qquad T_i = -J\alpha.
+\]
+
+程序还把重力加速度 $9.81$ 加入 y 向：
+
+\[
+F_{iy} = -m(a_y + 9.81).
+\]
+
+\begin{longtable}{p{0.22\textwidth}p{0.70\textwidth}}
+\toprule
+代码/变量 & 解释 \\
+\midrule
+\endhead
+\py{ns1, ns2} & 两个构件质心点号。没有第二个构件时可传 0。\\
+\py{k1, k2} & 两个构件编号。\\
+\py{if not (ns1 == 0 or k1 == 0)} & 只有点号和构件号都不是 0，才计算第一个构件惯性力。\\
+\py{fi[ns1][1] = -m*a\_x} & x 向惯性力。\\
+\py{fi[ns1][2] = -m*(a\_y+9.81)} & y 向惯性力，同时考虑重力。\\
+\py{ti[k1] = -J*e[k1]} & 惯性力矩。\\
+\py{第二个 if} & 对第二个构件做同样计算。\\
+\bottomrule
+\end{longtable}
+
+\subsection{\py{rrpf()}：RRP 杆组动态静力分析}
+
+\py{rrpf()} 用于末端杆组，也就是连杆 4--5 和滑块 5。因为工作阻力作用在点 5，所以力分析从这里开始。
+
+\begin{longtable}{p{0.22\textwidth}p{0.70\textwidth}}
+\toprule
+代码/变量 & 解释 \\
+\midrule
+\endhead
+\py{fi = point\_array()} & 创建惯性力数组。\\
+\py{ti = link\_array()} & 创建惯性力矩数组。\\
+\py{f = point\_array()} & 创建已知外力数组。\\
+\py{fk = point\_array()} & 创建移动副反力数组。\\
+\py{pk = point\_array()} & 创建移动副反力作用点数组。\\
+\py{self.fiti(...)} & 先根据质心加速度和角加速度计算惯性力、惯性力矩。\\
+\py{fe = self.rrpf\_load.apply(...)} & 如果存在外载荷点，就计算工作阻力。\\
+\py{f[nn1] = -fr[nn1]} & 把上一杆组传来的反力取反，作为本杆组受到的外力。\\
+\py{if nexf == nn1/nn2} & 如果外力点正好等于某已知力点，则用工作阻力覆盖。\\
+\py{p13x, p13y} & 点 \py{n1} 相对点 \py{n3} 的位置向量。\\
+\py{ps13x, ps13y} & 质心点 \py{ns1} 相对点 \py{n3} 的位置向量。\\
+\py{pn13x, pn13y} & 已知外力点 \py{nn1} 相对点 \py{n3} 的位置向量。\\
+\py{si1, si2} & 沿导轨方向投影后的力平衡中间量。\\
+\py{sgm1} & 力平衡方程右端整理量。\\
+\py{fim13} & 惯性力对点 \py{n3} 的力矩。二维叉积公式为 $xF_y-yF_x$。\\
+\py{fnm13} & 已知外力对点 \py{n3} 的力矩。\\
+\py{sgm2} & 力矩平衡方程右端整理量。\\
+\py{ff, cc, dd} & 解线性方程组时的中间变量。\\
+\py{fr[n1]} & 求得点 \py{n1} 处运动副反力。\\
+\py{fr[n3]} & 根据整体力平衡求得点 \py{n3} 处反力。\\
+\py{fk[k2]} & 求滑块与导轨之间的移动副反力。\\
+\py{ps23x...fnm23} & 对滑块构件建立力矩平衡时使用的位置向量和力矩。\\
+\py{aa} & 滑块构件力矩平衡方程整理量。\\
+\py{if abs(cos(...)) < 1e-12} & 避免除以接近 0 的数。\\
+\py{pk[k2]} & 求移动副反力作用点。\\
+\py{fr[n2] = fk[k2]} & 把移动副反力保存到反力数组中。\\
+\py{p[n2] = pk[k2]} & 把辅助点 \py{n2} 的坐标设为反力作用点。\\
+\bottomrule
+\end{longtable}
+
+\subsection{\py{rprf()}：RPR 杆组动态静力分析}
+
+\py{rprf()} 用于导杆相关杆组。它接收上一步 RRP 杆组传来的点 4 反力，然后继续求点 2 和点 3 的反力。
+
+\begin{longtable}{p{0.22\textwidth}p{0.70\textwidth}}
+\toprule
+代码/变量 & 解释 \\
+\midrule
+\endhead
+\py{fi, ti, f} & 分别保存惯性力、惯性力矩和已知外力。\\
+\py{self.fiti(...)} & 计算导杆等构件的惯性力和惯性力矩。\\
+\py{fe = ...} & 如果该杆组有直接外载荷，就计算外载荷；本项目调用时通常没有直接外载荷。\\
+\py{f[nn1], f[nn2]} & 把已知反力取反，变成本杆组受到的外力。\\
+\py{p21x, p21y} & 点 \py{n2} 相对点 \py{n1} 的位置。\\
+\py{ps21x, ps21y} & 第二个质心点相对点 \py{n1} 的位置。\\
+\py{pn21x, pn21y} & 第二个已知力点相对点 \py{n1} 的位置。\\
+\py{ps11x, ps11y} & 第一个质心点相对点 \py{n1} 的位置。\\
+\py{pn11x, pn11y} & 第一个已知力点相对点 \py{n1} 的位置。\\
+\py{si21, si22, si11, si12} & 各惯性力、外力、惯性力矩对力矩平衡的贡献。\\
+\py{aa, bb} & 第二个构件上已知力和惯性力的合力分量。\\
+\py{sgm1} & 沿导杆方向的力平衡整理量。\\
+\py{sgm2} & 力矩平衡整理量。\\
+\py{ff, cc, dd} & 解反力方程的中间量。\\
+\py{fr[n2]} & 求得点 \py{n2} 处反力。\\
+\py{fr[n1]} & 由整体力平衡求得点 \py{n1} 处反力。\\
+\py{fk[k2]} & 求移动副中的作用力。\\
+\bottomrule
+\end{longtable}
+
+\subsection{\py{barf()}：主动件单杆动态静力分析}
+
+\py{barf()} 用于主动曲柄。它的目标是求主动件上需要施加多大的平衡力矩 \py{TB}。
+
+\begin{longtable}{p{0.22\textwidth}p{0.70\textwidth}}
+\toprule
+代码/变量 & 解释 \\
+\midrule
+\endhead
+\py{fi = point\_array()} & 创建主动件惯性力数组。\\
+\py{ti = link\_array()} & 创建主动件惯性力矩数组。\\
+\py{f = point\_array()} & 创建已知外力数组。\\
+\py{self.fiti(ns1,0,k1,0,...)} & 主动件只按一个构件计算惯性力，所以第二组点号和构件号传 0。\\
+\py{f[nn1] = -fr[nn1]} & 点 \py{nn1} 处别人作用给主动件的力，等于上一杆组反力取反。\\
+\py{ps11x, ps11y} & 主动件质心相对固定铰点的坐标。\\
+\py{pn11x, pn11y} & 已知外力作用点相对固定铰点的坐标。\\
+\py{fim1} & 惯性力对固定铰点的力矩。\\
+\py{fnm1} & 已知外力对固定铰点的力矩。\\
+\py{tb = -(fim1 + fnm1 + ti[k1])} & 平衡力矩等于所有已有力矩之和的相反数。\\
+\py{fr[n1]} & 根据力平衡求固定铰点反力。\\
+\py{return tb} & 返回主动件平衡力矩。\\
+\bottomrule
+\end{longtable}
+
+\section{两个主程序如何相互对应}
+
+\begin{longtable}{p{0.25\textwidth}p{0.32\textwidth}p{0.35\textwidth}}
+\toprule
+任务 & 运动分析 & 力分析 \\
+\midrule
+\endhead
+读配置 & \py{load\_config()} & \py{load\_config()} \\
+求机构运动 & \py{solve\_state()} & \py{solve\_state()}，并多求点 7、8 \\
+扫描一周 & \py{compute\_rows()} & \py{compute\_rows()} \\
+主要输出 & 点 5 的 $x,v,a$ & FR1、BT1、FR3、BT3、TB、TB1 \\
+调用子程序 & \py{bark,rprk,rrpk} & \py{bark,rprk,rrpk,rrpf,rprf,barf} \\
+结果文件 & \file{file01.txt/csv} & \file{file02.txt/csv} \\
+\bottomrule
+\end{longtable}
+
+\section{建议的阅读顺序}
+
+如果你是 Python 初学者，不建议从第一行读到最后一行。建议按下面顺序读：
+
+\begin{enumerate}
+  \item 先看本文第 2 节，搞清楚点号和数组下标；
+  \item 看 \file{main\_motion.py} 的 \py{main()}，知道程序从哪里开始；
+  \item 看 \py{compute\_rows()}，理解“一圈循环”；
+  \item 重点看 \py{solve\_state()}，理解杆组调用顺序；
+  \item 再看 \file{subk.py} 的 \py{bark()}，这是最容易理解的刚体运动公式；
+  \item 再看 \py{rprk()} 和 \py{rrpk()}；
+  \item 最后看 \file{main\_force.py} 和 \file{subf.py}。
+\end{enumerate}
+
+\section{如何编译本文档}
+
+推荐在当前目录执行：
+
+\begin{lstlisting}[style=pythonstyle,language=bash,numbers=none]
+xelatex program_explanation.tex
+xelatex program_explanation.tex
+\end{lstlisting}
+
+如果使用 TeXstudio 或 VS Code LaTeX Workshop，请选择 XeLaTeX 编译。不要用 pdfLaTeX，因为本文含中文。
+
+\end{document}

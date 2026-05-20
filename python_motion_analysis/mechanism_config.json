@@ -1,0 +1,19 @@
+{
+  "_说明": "运动分析配置。修改机构尺寸、转速、转向和步长后运行 main_motion.py。",
+  "mechanism": {
+    "_说明": "机构运动参数，长度单位 m，转速单位 r/min，角度单位 deg。",
+    "l13_m": 0.37,
+    "l12_m": 0.11077,
+    "l34_m": 0.53445,
+    "l45_m": 0.13896,
+    "h_guide_m": 0.5789,
+    "n1_rpm": 56.0,
+    "rotation_sign": -1.0,
+    "step_deg": 10.0
+  },
+  "output": {
+    "_说明": "输出目录均相对 python_motion_analysis 文件夹。",
+    "output_dir": "results",
+    "plot_dir": "plots"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "_说明": "力分析配置。修改机构尺寸、转速、质量、阻力和步长后运行 main_force.py。",
+  "mechanism": {
+    "_说明": "机构运动参数，长度单位 m，转速单位 r/min，角度单位 deg。",
+    "l13_m": 0.37,
+    "l12_m": 0.11077,
+    "l34_m": 0.53445,
+    "l45_m": 0.13896,
+    "h_guide_m": 0.5789,
+    "n1_rpm": 56.0,
+    "rotation_sign": -1.0,
+    "step_deg": 10.0
+  },
+  "force": {
+    "_说明": "动态静力分析参数，质量 kg，转动惯量 kg*m^2，力 N。",
+    "guide_link_mass_kg": 22.0,
+    "slider_mass_kg": 60.0,
+    "guide_link_inertia_kg_m2": 1.2,
+    "qmax_n": 5500.0,
+    "load_point": 5,
+    "load_when_vx_positive": true,
+    "idle_ratio_each_end": 0.05,
+    "cut_x_min_m": null,
+    "cut_x_max_m": null,
+    "clear_load_when_outside": true,
+    "window_scan_step_deg": 0.1
+  },
+  "output": {
+    "_说明": "输出目录均相对 python_force_analysis 文件夹。",
+    "output_dir": "results",
+    "plot_dir": "plots_force"
+  }
+}
