@@ -1,0 +1,375 @@
+\documentclass[12pt,a4paper]{ctexart}
+\usepackage{amsmath}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{siunitx}
+
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\sisetup{per-mode=symbol}
+
+\title{当 $\theta_1=30^\circ$ 时点 6 的运动状态计算}
+\author{}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section*{一、已知条件}
+
+取点 3 为坐标原点，$x$ 轴水平向右，$y$ 轴竖直向上。
+点 1 坐标为
+\[
+P_1=(0,\ 0.370)
+\]
+
+机构尺寸为
+\[
+l_{12}=0.11077\ \mathrm{m},\quad
+l_{35}=0.53445\ \mathrm{m},\quad
+l_{56}=0.13896\ \mathrm{m}
+\]
+\[
+h_7=0.57890\ \mathrm{m},\quad
+n_1=56\ \mathrm{r/min}
+\]
+
+主动曲柄转角为
+\[
+\theta_1=30^\circ=\frac{\pi}{6}=0.523599\ \mathrm{rad}
+\]
+
+主动曲柄角速度为
+\[
+\omega_1=\frac{2\pi n_1}{60}
+\]
+代入数据得
+\[
+\omega_1=\frac{2\pi\times 56}{60}
+=5.86431\ \mathrm{rad/s}
+\]
+
+\section*{二、点 2 的运动参数}
+
+点 2 是主动曲柄杆 1 的端点，因此其位置为
+\[
+x_2=x_1+l_{12}\cos\theta_1
+\]
+\[
+y_2=y_1+l_{12}\sin\theta_1
+\]
+
+代入数据：
+\[
+x_2=0+0.11077\cos30^\circ=0.09593\ \mathrm{m}
+\]
+\[
+y_2=0.370+0.11077\sin30^\circ=0.42539\ \mathrm{m}
+\]
+
+点 2 的速度为
+\[
+v_{x2}=-l_{12}\omega_1\sin\theta_1
+\]
+\[
+v_{y2}=l_{12}\omega_1\cos\theta_1
+\]
+
+代入数据：
+\[
+v_{x2}=-0.11077\times5.86431\times\sin30^\circ
+=-0.32479\ \mathrm{m/s}
+\]
+\[
+v_{y2}=0.11077\times5.86431\times\cos30^\circ
+=0.56256\ \mathrm{m/s}
+\]
+
+由于主动曲柄匀速转动，$\alpha_1=0$，故点 2 的加速度为向心加速度：
+\[
+a_{x2}=-l_{12}\omega_1^2\cos\theta_1
+\]
+\[
+a_{y2}=-l_{12}\omega_1^2\sin\theta_1
+\]
+
+代入数据：
+\[
+a_{x2}=-3.29903\ \mathrm{m/s^2}
+\]
+\[
+a_{y2}=-1.90470\ \mathrm{m/s^2}
+\]
+
+因此
+\[
+P_2=(0.09593,\ 0.42539)
+\]
+\[
+\vec v_2=(-0.32479,\ 0.56256)\ \mathrm{m/s}
+\]
+\[
+\vec a_2=(-3.29903,\ -1.90470)\ \mathrm{m/s^2}
+\]
+
+\section*{三、杆 2 的角速度和角加速度}
+
+杆 2 的方向由点 3 指向点 2，因此
+\[
+r_{32}=\sqrt{x_2^2+y_2^2}
+\]
+\[
+r_{32}=\sqrt{0.09593^2+0.42539^2}
+=0.43607\ \mathrm{m}
+\]
+
+杆 2 的角位置为
+\[
+\theta_2=\arctan\frac{y_2}{x_2}
+\]
+\[
+\theta_2=\arctan\frac{0.42539}{0.09593}
+=1.34899\ \mathrm{rad}=77.29^\circ
+\]
+
+杆 2 的角速度可由平面运动公式得到：
+\[
+\omega_2=
+\frac{x_2v_{y2}-y_2v_{x2}}{r_{32}^2}
+\]
+
+代入数据：
+\[
+\omega_2=
+\frac{0.09593\times0.56256-0.42539\times(-0.32479)}
+{0.43607^2}
+\]
+\[
+\omega_2=1.01038\ \mathrm{rad/s}
+\]
+
+径向速度为
+\[
+\dot r=
+v_{x2}\cos\theta_2+v_{y2}\sin\theta_2
+\]
+计算得
+\[
+\dot r=0.47733\ \mathrm{m/s}
+\]
+
+设切向单位向量为
+\[
+\vec e_\theta=(-\sin\theta_2,\ \cos\theta_2)
+\]
+
+杆 2 的角加速度为
+\[
+\alpha_2=
+\frac{\vec a_2\cdot \vec e_\theta-2\dot r\omega_2}{r_{32}}
+\]
+
+代入数据计算得
+\[
+\alpha_2=4.20722\ \mathrm{rad/s^2}
+\]
+
+\section*{四、点 5 的运动参数}
+
+点 5 位于杆 2 上，且点 3 到点 5 的距离为 $l_{35}$。
+
+点 5 的位置为
+\[
+x_5=l_{35}\cos\theta_2
+\]
+\[
+y_5=l_{35}\sin\theta_2
+\]
+
+代入数据：
+\[
+x_5=0.53445\cos77.29^\circ
+=0.11757\ \mathrm{m}
+\]
+\[
+y_5=0.53445\sin77.29^\circ
+=0.52136\ \mathrm{m}
+\]
+
+点 5 的速度为
+\[
+v_{x5}=-l_{35}\omega_2\sin\theta_2
+\]
+\[
+v_{y5}=l_{35}\omega_2\cos\theta_2
+\]
+
+代入数据：
+\[
+v_{x5}=-0.52677\ \mathrm{m/s}
+\]
+\[
+v_{y5}=0.11879\ \mathrm{m/s}
+\]
+
+点 5 的加速度为
+\[
+a_{x5}
+=-l_{35}\alpha_2\sin\theta_2
+-l_{35}\omega_2^2\cos\theta_2
+\]
+\[
+a_{y5}
+=l_{35}\alpha_2\cos\theta_2
+-l_{35}\omega_2^2\sin\theta_2
+\]
+
+代入数据：
+\[
+a_{x5}=-2.31349\ \mathrm{m/s^2}
+\]
+\[
+a_{y5}=-0.03758\ \mathrm{m/s^2}
+\]
+
+\section*{五、点 6 的位置}
+
+点 6 在水平导轨上运动，因此
+\[
+y_6=h_7=0.57890\ \mathrm{m}
+\]
+
+杆 5--6 长度不变：
+\[
+(x_6-x_5)^2+(y_6-y_5)^2=l_{56}^2
+\]
+
+所以
+\[
+x_6=x_5+\sqrt{l_{56}^2-(y_6-y_5)^2}
+\]
+
+代入数据：
+\[
+x_6
+=0.11757+
+\sqrt{0.13896^2-(0.57890-0.52136)^2}
+\]
+\[
+x_6=0.24406\ \mathrm{m}
+\]
+
+\section*{六、点 6 的速度}
+
+对长度约束方程求导：
+\[
+(x_6-x_5)(v_{x6}-v_{x5})
++(y_6-y_5)(v_{y6}-v_{y5})=0
+\]
+
+由于点 6 沿水平导轨运动：
+\[
+v_{y6}=0
+\]
+
+所以
+\[
+v_{x6}
+=v_{x5}
++\frac{(y_6-y_5)v_{y5}}{x_6-x_5}
+\]
+
+代入数据：
+\[
+v_{x6}
+=-0.52677
++\frac{(0.57890-0.52136)\times0.11879}
+{0.24406-0.11757}
+\]
+\[
+v_{x6}=-0.47273\ \mathrm{m/s}
+\]
+
+\section*{七、点 6 的加速度}
+
+再次对长度约束方程求导，可得
+\[
+a_{x6}
+=a_{x5}
++\frac{
+(y_6-y_5)a_{y5}
+-(v_{x6}-v_{x5})^2
+-v_{y5}^2
+}
+{x_6-x_5}
+\]
+
+代入数据：
+\[
+a_{x6}
+=-2.31349+
+\frac{
+(0.05754)(-0.03758)
+-(-0.47273+0.52677)^2
+-0.11879^2
+}
+{0.12649}
+\]
+\[
+a_{x6}=-2.46525\ \mathrm{m/s^2}
+\]
+
+由于点 6 在水平导轨上，因此
+\[
+v_{y6}=0,\qquad a_{y6}=0
+\]
+
+\section*{八、计算结果}
+
+当
+\[
+\theta_1=30^\circ
+\]
+时，点 6 的运动状态为
+\[
+x_6=0.24406\ \mathrm{m}
+\]
+\[
+y_6=0.57890\ \mathrm{m}
+\]
+\[
+v_{x6}=-0.47273\ \mathrm{m/s}
+\]
+\[
+v_{y6}=0
+\]
+\[
+a_{x6}=-2.46525\ \mathrm{m/s^2}
+\]
+\[
+a_{y6}=0
+\]
+
+即
+\[
+\boxed{
+\theta_1=30^\circ,\quad
+X_6=0.24406\ \mathrm{m},\quad
+V_6=-0.47273\ \mathrm{m/s},\quad
+A_6=-2.46525\ \mathrm{m/s^2}
+}
+\]
+
+\begin{table}[htbp]
+\centering
+\caption{当 $\theta_1=30^\circ$ 时点 6 的运动状态}
+\begin{tabular}{cccc}
+\toprule
+$\theta_1$ & $X_6$ / m & $V_6$ / (m/s) & $A_6$ / (m/s$^2$) \\
+\midrule
+$30^\circ$ & 0.24406 & -0.47273 & -2.46525 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}
